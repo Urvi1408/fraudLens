@@ -202,6 +202,25 @@ async def upload_csv(
     finally:
         await file.close()
 
+@app.delete("/transactions")
+def reset_transactions(db: Session = Depends(get_db)):
+    try:
+        deleted_count = db.query(Transaction).delete(
+            synchronize_session=False
+        )
+        db.commit()
+
+        return {
+            "message": "All transactions cleared successfully",
+            "deleted_count": deleted_count
+        }
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error resetting transactions: {str(e)}"
+        )
 
 @app.get("/transactions")
 def get_transactions(db: Session = Depends(get_db)):

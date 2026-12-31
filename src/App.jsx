@@ -134,7 +134,7 @@ function Icon({ name, size = 17 }) {
       return (
         <svg {...common}>
           <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       )
     case 'sun':
@@ -206,29 +206,26 @@ function App() {
   const [connectionCheck, setConnectionCheck] = useState(null)
 
   const [transactions, setTransactions] = useState([])
-  const [backendStatus, setBackendStatus] = useState('loading') // 'loading' | 'online' | 'offline'
+  const [backendStatus, setBackendStatus] = useState('loading')
   const [apiError, setApiError] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const [uploadBanner, setUploadBanner] = useState(null)
 
   const [mlCache, setMlCache] = useState(() => loadJson(STORAGE_ML_CACHE_KEY, {}))
   const [caseMap, setCaseMap] = useState(() => loadJson(STORAGE_NOTES_KEY, {}))
   const [noteDrafts, setNoteDrafts] = useState({})
 
-  // Table filters
   const [txSearch, setTxSearch] = useState('')
   const [txRiskFilter, setTxRiskFilter] = useState('ALL')
   const [txTypeFilter, setTxTypeFilter] = useState('ALL')
   const [txSort, setTxSort] = useState('risk_desc')
   const [txPage, setTxPage] = useState(1)
-
-  // Alerts filters
   const [alertFilter, setAlertFilter] = useState('ALL_FLAGGED')
 
-  // Investigation selection + live GET /transactions/{id}
   const [selectedTxId, setSelectedTxId] = useState(null)
   const [fetchedDetail, setFetchedDetail] = useState(null)
-  const [detailStatus, setDetailStatus] = useState('idle') // 'idle' | 'loading' | 'synced' | 'error'
+  const [detailStatus, setDetailStatus] = useState('idle')
   const [caseSearch, setCaseSearch] = useState('')
 
   useEffect(() => {
@@ -244,12 +241,9 @@ function App() {
     setApiError('')
     try {
       const res = await fetch(`${apiBase}/transactions`)
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: Failed to load transactions`)
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load transactions`)
       const data = await res.json()
-      const rows = Array.isArray(data) ? data : []
-      setTransactions(rows)
+      setTransactions(Array.isArray(data) ? data : [])
       setBackendStatus('online')
     } catch (err) {
       setBackendStatus('offline')
@@ -303,6 +297,59 @@ function App() {
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
       fileInputRef.current.click()
+    }
+  }
+
+  const handleReset = async () => {
+    const confirmed = window.confirm(
+      'Reset FraudLens? This will permanently delete all saved transactions, investigation notes, and cached ML explanations from this browser.'
+    )
+
+    if (!confirmed) return
+
+    setResetting(true)
+    setUploadBanner(null)
+    setApiError('')
+
+    try {
+      const res = await fetch(`${apiBase}/transactions`, {
+        method: 'DELETE',
+      })
+
+      const body = await res.json().catch(() => ({}))
+
+      if (!res.ok) {
+        throw new Error(body?.detail || `Reset failed (HTTP ${res.status})`)
+      }
+
+      setTransactions([])
+      setCaseMap({})
+      setMlCache({})
+      setNoteDrafts({})
+      setSelectedTxId(null)
+      setFetchedDetail(null)
+      setDetailStatus('idle')
+
+      setTxSearch('')
+      setTxRiskFilter('ALL')
+      setTxTypeFilter('ALL')
+      setTxSort('risk_desc')
+      setTxPage(1)
+      setAlertFilter('ALL_FLAGGED')
+      setCaseSearch('')
+
+      setUploadBanner({
+        type: 'success',
+        text: `Dashboard reset successfully. ${body.deleted_count ?? 0} transactions cleared.`,
+      })
+      setBackendStatus('online')
+    } catch (err) {
+      setUploadBanner({
+        type: 'error',
+        text: err?.message || 'Unable to reset the dashboard.',
+      })
+    } finally {
+      setResetting(false)
     }
   }
 
@@ -388,7 +435,6 @@ function App() {
     [apiBase]
   )
 
-  // Derived metrics & views
   const stats = useMemo(() => {
     const total = transactions.length
     let highCount = 0
@@ -534,7 +580,6 @@ function App() {
     return filteredTransactions.slice(start, start + PAGE_SIZE)
   }, [filteredTransactions, safePage])
 
-  // Analytics datasets
   const analyticsData = useMemo(() => {
     const tierDist = [
       { name: 'HIGH', value: stats.highCount },
@@ -576,7 +621,6 @@ function App() {
     }
   }, [transactions, stats])
 
-  // Investigations queue & active record
   const investigationQueue = useMemo(() => {
     const source = flaggedRows.length > 0 ? flaggedRows : sortedByRisk
     const q = caseSearch.trim().toLowerCase()
@@ -731,7 +775,7 @@ function App() {
               type="button"
               className="btn-secondary"
               onClick={fetchTransactions}
-              disabled={backendStatus === 'loading'}
+              disabled={backendStatus === 'loading' || resetting}
             >
               <Icon name="refresh" size={14} />
               Refresh
@@ -739,9 +783,19 @@ function App() {
 
             <button
               type="button"
+              className="btn-danger-outline"
+              onClick={handleReset}
+              disabled={resetting || uploading || backendStatus !== 'online'}
+            >
+              <Icon name="refresh" size={14} />
+              {resetting ? 'Resetting...' : 'Reset Data'}
+            </button>
+
+            <button
+              type="button"
               className="btn-primary"
               onClick={triggerUploadPicker}
-              disabled={uploading}
+              disabled={uploading || resetting}
             >
               <Icon name="upload" size={14} />
               {uploading ? 'Scoring CSV...' : 'Upload CSV'}
