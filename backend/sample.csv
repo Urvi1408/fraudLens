@@ -1,0 +1,4 @@
+transaction_id,amount,timestamp,transaction_type
+TX101,5000,2026-12-28 10:30:00,Transfer
+TX102,250,2026-12-28 11:00:00,Payment
+TX103,12000,2026-12-28 12:15:00,Withdrawal

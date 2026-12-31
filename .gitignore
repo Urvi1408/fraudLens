@@ -1,5 +1,19 @@
+# React / Node
+node_modules/
+dist/
+
+# Python / FastAPI
+backend/venv/
+venv/
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Local database & secrets
+*.db
+*.sqlite
+*.sqlite3
 .env
-data/raw/
+
+# Raw PaySim dataset
+backend/data/raw/
