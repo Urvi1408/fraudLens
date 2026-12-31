@@ -15,7 +15,8 @@ import './index.css'
 import './App.css'
 import TransactionChart from './components/TransactionChart'
 
-const DEFAULT_API_BASE = 'http://127.0.0.1:8000'
+const DEFAULT_API_BASE =
+  (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 const STORAGE_API_KEY = 'fraudlens_api_base'
 const STORAGE_NOTES_KEY = 'fraudlens_investigations_v1'
 const STORAGE_ML_CACHE_KEY = 'fraudlens_ml_cache_v1'
